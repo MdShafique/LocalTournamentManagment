@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Match, Team, MatchStatus } from '../types';
-import { X, Calendar, MapPin } from 'lucide-react';
+import { X, Calendar, MapPin, Clock, Users, User } from 'lucide-react';
 
 interface Props {
   match: Match;
@@ -124,13 +124,76 @@ export const MatchDetailModal: React.FC<Props> = ({ match, teamA, teamB, onClose
     );
   };
 
+  const renderSquadColumn = (team: Team, accentClass: string, badgeBgClass: string) => {
+    const players = team?.players || [];
+    return (
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-w-0">
+        {/* Team Header */}
+        <div className={`p-2.5 sm:p-4 border-b border-slate-100 ${accentClass}`}>
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
+              {team?.logo ? (
+                <img src={team.logo} alt={team.name} className="w-full h-full object-cover" />
+              ) : (
+                <span className="font-black text-xs sm:text-base text-slate-400 uppercase">{team?.name?.[0] || 'T'}</span>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <h4 className="font-black text-[11px] sm:text-sm text-slate-900 truncate uppercase tracking-tight" title={team?.name}>
+                {team?.name}
+              </h4>
+              <span className={`inline-flex items-center gap-1 text-[8px] sm:text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full mt-0.5 ${badgeBgClass}`}>
+                <Users size={9} /> {players.length} Players
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Squad Player List */}
+        <div className="p-2 sm:p-3 space-y-1.5 sm:space-y-2 flex-1">
+          {players.length > 0 ? (
+            players.map((p, idx) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onPlayerClick && team?.id && onPlayerClick(p.id, team.id)}
+                className="w-full flex items-center gap-2 sm:gap-3 p-1.5 sm:p-2.5 rounded-xl bg-slate-50/70 hover:bg-emerald-50 border border-slate-100 hover:border-emerald-300 transition-all text-left group min-w-0"
+              >
+                <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
+                  {p.image ? (
+                    <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <User size={13} className="text-slate-400" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-[10px] sm:text-xs text-slate-800 truncate leading-tight group-hover:text-emerald-700">
+                    <span className="text-slate-400 font-mono mr-1 text-[9px] sm:text-[10px]">{idx + 1}.</span>
+                    {p.name}
+                  </p>
+                  <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate mt-0.5">
+                    {p.role}
+                  </p>
+                </div>
+              </button>
+            ))
+          ) : (
+            <div className="text-center py-8 px-2">
+              <p className="text-[9px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider">No players added yet</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-md flex items-center justify-center z-[70] p-0 sm:p-4">
       <div className="bg-slate-50 sm:rounded-[2.5rem] shadow-2xl w-full h-full sm:h-[90vh] max-w-3xl flex flex-col overflow-hidden">
         <div className="px-4 py-4 sm:px-8 sm:py-6 border-b bg-white sticky top-0 z-10 flex justify-between items-center">
            <div className="min-w-0 pr-2">
                <h3 className="font-black text-xs sm:text-xl uppercase tracking-tighter truncate text-slate-900 leading-tight">
-                   {teamA.name} <span className="text-slate-300 mx-1">VS</span> {teamB.name}
+                   {teamA?.name} <span className="text-slate-300 mx-1">VS</span> {teamB?.name}
                </h3>
                <div className="flex items-center gap-2 text-[8px] sm:text-[10px] font-black text-slate-400 uppercase tracking-widest mt-0.5">
                  <span className="flex items-center gap-1"><Calendar size={10} className="text-emerald-500"/> {match.date}</span>
@@ -142,9 +205,29 @@ export const MatchDetailModal: React.FC<Props> = ({ match, teamA, teamB, onClose
 
         <div className="flex-1 overflow-y-auto p-3 sm:p-8">
             {match.status === MatchStatus.SCHEDULED ? (
-                <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-dashed border-slate-200">
-                    <div className="text-slate-200 mb-4 flex justify-center"><Calendar size={48}/></div>
-                    <p className="text-slate-500 font-black uppercase tracking-[0.2em] text-[10px]">Match hasn't started yet</p>
+                <div className="space-y-3 sm:space-y-5 animate-fade-in-up">
+                    {/* Upcoming Match Info Banner */}
+                    <div className="bg-white rounded-2xl border border-slate-100 px-3.5 py-2.5 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                        <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-[9px] sm:text-[10px] font-black uppercase tracking-widest">
+                                Upcoming • Team Squads
+                            </span>
+                            <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase">
+                                {match.groupStage} • {match.totalOvers} Overs
+                            </span>
+                        </div>
+                        {match.time && (
+                            <span className="flex items-center gap-1 text-[10px] sm:text-xs font-bold text-slate-600">
+                                <Clock size={12} className="text-emerald-500" /> {match.time}
+                            </span>
+                        )}
+                    </div>
+
+                    {/* Side-by-Side Squads for Both Teams */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-5 items-start">
+                        {renderSquadColumn(teamA, 'bg-emerald-50/60', 'bg-emerald-100 text-emerald-700')}
+                        {renderSquadColumn(teamB, 'bg-blue-50/60', 'bg-blue-100 text-blue-700')}
+                    </div>
                 </div>
             ) : (
                 <>
@@ -161,7 +244,9 @@ export const MatchDetailModal: React.FC<Props> = ({ match, teamA, teamB, onClose
             )}
         </div>
         <div className="px-6 py-3 bg-white border-t border-slate-100 text-center">
-             <p className="text-[7px] font-black text-slate-300 uppercase tracking-[0.5em]">Live Match Analytics </p>
+             <p className="text-[7px] font-black text-slate-300 uppercase tracking-[0.5em]">
+               {match.status === MatchStatus.SCHEDULED ? 'Upcoming Match Squads' : 'Live Match Analytics'}
+             </p>
         </div>
       </div>
     </div>
