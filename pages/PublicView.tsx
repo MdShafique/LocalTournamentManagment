@@ -7,13 +7,14 @@ import { MatchCard } from '../components/MatchCard';
 import { LiveDetailedCard } from '../components/LiveDetailedCard';
 import { MatchDetailModal } from '../components/MatchDetailModal';
 import { PlayerDetailModal } from '../components/PlayerDetailModal';
-import { Trophy, Activity, BarChart3, Shield, Loader2, AlertCircle, Layers, Star, User, Calendar, ChevronRight, Award, Coffee, Zap, X, CheckCircle2, XCircle, MinusCircle, UserPlus, Clock, Timer, Users, Building2, ChevronDown, Download } from 'lucide-react';
+import { Trophy, Activity, BarChart3, Shield, Loader2, AlertCircle, Layers, Star, User, Calendar, ChevronRight, Award, Coffee, Zap, X, CheckCircle2, XCircle, MinusCircle, UserPlus, Clock, Timer, Users, Building2, ChevronDown, Download, Flame } from 'lucide-react';
 import { Layout } from '../components/Layout';
 import { PlayerRegistrationModal } from '../components/PlayerRegistrationModal';
 import { CommitteeModal } from '../components/CommitteeModal';
 import { SponsoredAdTicker } from '../components/SponsoredAdTicker';
 import { PublicRegistrationsModal } from '../components/PublicRegistrationsModal';
 import { SeasonDropdown } from '../components/SeasonDropdown';
+import { RecordsTab } from '../components/RecordsTab';
 
 interface TopBatsman {
   id: string;
@@ -152,7 +153,7 @@ export const PublicView: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
   const [groupedTables, setGroupedTables] = useState<Record<string, TableRow[]>>({});
-  const [activeTab, setActiveTab] = useState<'matches' | 'table' | 'squads' | 'stats' | 'awards'>('matches');
+  const [activeTab, setActiveTab] = useState<'matches' | 'table' | 'squads' | 'stats' | 'records' | 'awards'>('matches');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
@@ -653,6 +654,7 @@ export const PublicView: React.FC = () => {
                 { id: 'table', label: 'Standings', icon: Layers },
                 { id: 'squads', label: 'Squads', icon: Trophy },
                 { id: 'stats', label: 'Leaderboard', icon: BarChart3 },
+                { id: 'records', label: 'Records', icon: Flame },
                 { id: 'awards', label: 'Awards', icon: Award }
             ].map(tab => (
               <button 
@@ -936,6 +938,15 @@ export const PublicView: React.FC = () => {
                       </div>
                   </div>
               </div>
+          )}
+
+          {activeTab === 'records' && (
+              <RecordsTab
+                teams={teams}
+                matches={matches}
+                onPlayerClick={handlePlayerClick}
+                onMatchClick={setSelectedMatch}
+              />
           )}
 
           {activeTab === 'awards' && (
