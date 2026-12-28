@@ -40,7 +40,7 @@ export const calculateTable = (teams: Team[], matches: Match[]): Record<string, 
       tA.played++;
       tB.played++;
 
-      const isTie = m.winnerId === 'TIED' || (m.scoreA.runs === m.scoreB.runs && m.scoreA.runs > 0);
+      const isTie = m.winnerId === 'TIED' || (!(m.isManualResult && m.winnerId) && m.scoreA.runs === m.scoreB.runs && m.scoreA.runs > 0);
 
       if (isTie) {
         tA.tied++; tB.tied++;

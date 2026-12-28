@@ -100,6 +100,8 @@ export interface Match {
 
   liveDetails?: LiveDetails; 
   winnerId?: string;
+  resultNote?: string;
+  isManualResult?: boolean;
   manOfTheMatch?: string; 
   commentary?: string[];
   history?: string[];

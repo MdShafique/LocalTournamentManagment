@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Match, Team, MatchStatus } from '../types';
-import { X, Calendar, MapPin, Clock, Users, User } from 'lucide-react';
+import { X, Calendar, MapPin, Clock, Users, User, Trophy, MessageSquareText } from 'lucide-react';
+import { getMatchResultInfo } from '../utils/matchResultHelper';
 
 interface Props {
   match: Match;
@@ -12,6 +13,7 @@ interface Props {
 
 export const MatchDetailModal: React.FC<Props> = ({ match, teamA, teamB, onClose, onPlayerClick }) => {
   const [activeInnings, setActiveInnings] = useState<'A' | 'B'>('A');
+  const resultInfo = getMatchResultInfo(match, teamA, teamB);
 
   const renderInnings = (teamKey: 'A' | 'B') => {
     const battingTeam = teamKey === 'A' ? teamA : teamB;
@@ -231,6 +233,38 @@ export const MatchDetailModal: React.FC<Props> = ({ match, teamA, teamB, onClose
                 </div>
             ) : (
                 <>
+                  {resultInfo && (
+                    <div
+                      className={`mb-4 rounded-2xl p-3.5 sm:p-4 border flex flex-col gap-2 ${
+                        resultInfo.isTie
+                          ? 'bg-blue-50 border-blue-200 text-blue-800'
+                          : resultInfo.isAbandoned
+                          ? 'bg-slate-100 border-slate-200 text-slate-700'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-tight">
+                          <Trophy size={16} className="shrink-0" />
+                          <span>{resultInfo.fullText}</span>
+                        </div>
+                        {resultInfo.isManual && (
+                          <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/80 border border-current/20">
+                            Committee Decision
+                          </span>
+                        )}
+                      </div>
+                      {resultInfo.note && (
+                        <div className="bg-white/80 rounded-xl px-3 py-2 border border-current/10 text-[11px] sm:text-xs text-slate-700 flex items-start gap-2">
+                          <MessageSquareText size={14} className="shrink-0 mt-0.5 text-amber-600" />
+                          <div>
+                            <span className="font-bold text-slate-900 mr-1">Committee Note:</span>
+                            <span className="whitespace-pre-wrap">{resultInfo.note}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div className="flex gap-1.5 p-1 bg-slate-200/50 rounded-xl sm:rounded-2xl mb-6">
                       <button onClick={()=>setActiveInnings('A')} className={`flex-1 py-3 rounded-lg sm:rounded-xl font-black text-[9px] sm:text-[10px] uppercase tracking-widest transition-all truncate px-1 ${activeInnings==='A' ? 'bg-white shadow-md text-emerald-600' : 'text-slate-500 hover:text-slate-700'}`}>
                           {teamA.name} <span className="ml-1 opacity-50">{match.scoreA.runs}/{match.scoreA.wickets}</span>

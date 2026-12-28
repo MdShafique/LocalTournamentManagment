@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Match, Team, MatchStatus } from '../types';
-import { Calendar, MapPin, Clock, Award, Edit2, Trash2, Timer } from 'lucide-react';
+import { Calendar, MapPin, Clock, Award, Edit2, Trash2, Timer, MessageSquareText } from 'lucide-react';
+import { getMatchResultInfo } from '../utils/matchResultHelper';
 
 interface Props {
   match: Match;
@@ -47,6 +48,7 @@ export const MatchCard: React.FC<Props> = ({ match, teamA, teamB, onClick, onEdi
   if (!teamA || !teamB) return null;
 
   const momPlayer = teamA.players?.find(p => p.id === match.manOfTheMatch) || teamB.players?.find(p => p.id === match.manOfTheMatch);
+  const resultInfo = getMatchResultInfo(match, teamA, teamB);
 
   const getStatusColor = (status: MatchStatus) => {
     switch (status) {
@@ -143,18 +145,27 @@ export const MatchCard: React.FC<Props> = ({ match, teamA, teamB, onClick, onEdi
         </div>
         
         {/* Footer */}
-        <div className="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center text-[10px] sm:text-xs text-slate-500">
-             <div className="flex items-center gap-1 truncate max-w-[100px]">
-                 <MapPin size={10} /> {match.venue}
+        <div className="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center gap-2 text-[10px] sm:text-xs text-slate-500">
+             <div className="flex items-center gap-1 truncate max-w-[95px] shrink-0">
+                 <MapPin size={10} className="shrink-0" /> <span className="truncate">{match.venue}</span>
              </div>
-             {match.status === MatchStatus.COMPLETED && match.winnerId ? (
-                 <div className="flex flex-col items-end gap-1 truncate max-w-[140px]">
-                     <span className={`font-bold truncate ${match.winnerId === 'TIED' ? 'text-blue-600' : 'text-emerald-600'}`}>
-                        {match.winnerId === 'TIED' ? 'MATCH TIED' : `Winner: ${match.winnerId === teamA.id ? teamA.name : teamB.name}`}
+             {resultInfo && (match.status === MatchStatus.COMPLETED || match.status === MatchStatus.ABANDONED) ? (
+                 <div className="flex flex-col items-end gap-1 min-w-0 flex-1">
+                     <span
+                       title={resultInfo.fullText}
+                       className={`font-bold truncate max-w-full ${
+                         resultInfo.isTie
+                           ? 'text-blue-600'
+                           : resultInfo.isAbandoned
+                           ? 'text-slate-500'
+                           : 'text-emerald-600'
+                       }`}
+                     >
+                        {resultInfo.cardText}
                      </span>
                      {momPlayer && (
-                         <span className="text-[9px] bg-yellow-100 text-yellow-700 px-1.5 py-0.5 rounded font-black uppercase flex items-center gap-1">
-                             <Award size={10}/> {momPlayer.name}
+                         <span className="text-[9px] bg-yellow-100 text-yellow-700 px-1.5 py-0.5 rounded font-black uppercase flex items-center gap-1 max-w-full truncate">
+                             <Award size={10} className="shrink-0"/> <span className="truncate">{momPlayer.name}</span>
                          </span>
                      )}
                  </div>
@@ -164,6 +175,15 @@ export const MatchCard: React.FC<Props> = ({ match, teamA, teamB, onClick, onEdi
                  </div>
              )}
         </div>
+        {resultInfo?.note && (
+            <div
+              title={resultInfo.note}
+              className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[10px] text-amber-800 flex items-start gap-1.5"
+            >
+                <MessageSquareText size={12} className="shrink-0 mt-0.5 text-amber-600" />
+                <span className="line-clamp-1 font-medium">{resultInfo.note}</span>
+            </div>
+        )}
       </div>
       <div className="bg-emerald-600 px-4 py-2 border-t border-emerald-700 text-center text-[10px] font-bold text-white opacity-0 group-hover:opacity-100 transition-opacity uppercase tracking-widest">
           View Detailed Scorecard

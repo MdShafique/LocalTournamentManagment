@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Match, Team, MatchStatus, BattingStats, BowlingStats, Player, TeamScorecard, LiveDetails } from '../types';
 import { calculateOvers } from '../services/storageService';
-import { Trash2, Trophy, ArrowRightLeft, Hand, XCircle, RotateCcw, PlusCircle, RefreshCw, PlayCircle, CloudOff } from 'lucide-react';
+import { Trash2, Trophy, ArrowRightLeft, Hand, XCircle, RotateCcw, PlusCircle, RefreshCw, PlayCircle, CloudOff, Gavel, MessageSquareText, X } from 'lucide-react';
+import { getMatchResultInfo } from '../utils/matchResultHelper';
 
 interface Props {
   match: Match;
@@ -30,6 +31,13 @@ export const AdminMatchControl: React.FC<Props> = ({ match, teamA, teamB, onUpda
   const [wicketType, setWicketType] = useState<WicketType>('NONE');
   const [whoOut, setWhoOut] = useState<WhoOut>('STRIKER');
   const [fielderId, setFielderId] = useState<string>(''); 
+
+  // Manual Result / Committee Decision Modal State
+  const [showResultModal, setShowResultModal] = useState(false);
+  const [manualOutcome, setManualOutcome] = useState<string>('');
+  const [manualNote, setManualNote] = useState<string>('');
+
+  const resultInfo = getMatchResultInfo(match, teamA, teamB);
 
   const battingTeam = activeInnings === 'A' ? teamA : teamB;
   const bowlingTeam = activeInnings === 'A' ? teamB : teamA;
@@ -192,6 +200,46 @@ export const AdminMatchControl: React.FC<Props> = ({ match, teamA, teamB, onUpda
           updated.liveDetails = { strikerId: '', strikerName: '', nonStrikerId: '', nonStrikerName: '', bowlerId: '', bowlerName: '' };
           await onUpdate(updated);
       } catch (e) { console.error(e); } finally { setIsUpdating(false); }
+  };
+
+  const openResultModal = () => {
+      setManualOutcome(match.winnerId || teamA.id);
+      setManualNote(match.resultNote || '');
+      setShowResultModal(true);
+  };
+
+  const handleSaveManualResult = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!manualOutcome) {
+          alert("Please select a winner or Match Tied.");
+          return;
+      }
+
+      setIsUpdating(true);
+      try {
+          const updated = JSON.parse(JSON.stringify(match)) as Match;
+          if (!updated.history) updated.history = [];
+          const currentStateSnapshot = JSON.stringify({ ...match, history: undefined });
+          updated.history.push(currentStateSnapshot);
+          if (updated.history.length > 50) updated.history.shift();
+
+          updated.status = MatchStatus.COMPLETED;
+          updated.winnerId = manualOutcome;
+          updated.isManualResult = true;
+          updated.resultNote = manualNote.trim();
+          updated.liveDetails = {
+              strikerId: '', strikerName: '', nonStrikerId: '', nonStrikerName: '',
+              bowlerId: '', bowlerName: ''
+          };
+
+          await onUpdate(updated);
+          setShowResultModal(false);
+      } catch (error) {
+          console.error("Error saving manual result", error);
+          alert("Failed to save match result.");
+      } finally {
+          setIsUpdating(false);
+      }
   };
 
   const handleManualEndInnings = async () => {
@@ -530,9 +578,14 @@ export const AdminMatchControl: React.FC<Props> = ({ match, teamA, teamB, onUpda
                 </button>
             )}
             {match.status === MatchStatus.LIVE && (
-                <button onClick={handleManualEndInnings} disabled={isUpdating} className="p-2 text-orange-600 bg-orange-50 hover:bg-orange-100 rounded flex items-center gap-2 text-sm font-bold border border-orange-200">
-                    <Hand size={18} /> <span className="hidden sm:inline">{activeInnings === 'A' ? "End Innings" : "End Match"}</span>
-                </button>
+                <>
+                    <button onClick={openResultModal} disabled={isUpdating} className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded flex items-center gap-2 text-sm font-bold border border-indigo-200" title="Set Winner / Tie with Committee Note">
+                        <Gavel size={18} /> <span className="hidden sm:inline">Set Result</span>
+                    </button>
+                    <button onClick={handleManualEndInnings} disabled={isUpdating} className="p-2 text-orange-600 bg-orange-50 hover:bg-orange-100 rounded flex items-center gap-2 text-sm font-bold border border-orange-200">
+                        <Hand size={18} /> <span className="hidden sm:inline">{activeInnings === 'A' ? "End Innings" : "End Match"}</span>
+                    </button>
+                </>
             )}
             <button onClick={() => onDelete()} className="p-2 text-red-600 hover:bg-red-50 rounded">
                 <Trash2 size={20} />
@@ -568,7 +621,27 @@ export const AdminMatchControl: React.FC<Props> = ({ match, teamA, teamB, onUpda
            <div className="text-center py-8">
                <Trophy size={48} className="mx-auto mb-4 text-emerald-500" />
                <h3 className="text-2xl font-bold text-slate-800 mb-2">Match {match.status}</h3>
-               {match.winnerId && <p className="text-emerald-600 font-bold text-lg mb-4">Winner: {match.winnerId === teamA.id ? teamA.name : (match.winnerId === teamB.id ? teamB.name : (match.winnerId === 'TIED' ? "Tied" : "Abandoned"))}</p>}
+               {resultInfo && (
+                   <div className="max-w-md mx-auto mb-4 space-y-2">
+                       <p className={`font-bold text-lg ${resultInfo.isTie ? 'text-blue-600' : resultInfo.isAbandoned ? 'text-slate-500' : 'text-emerald-600'}`}>
+                           {resultInfo.fullText}
+                       </p>
+                       {resultInfo.isManual && (
+                           <span className="inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                               Committee Decision
+                           </span>
+                       )}
+                       {resultInfo.note && (
+                           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900 flex items-start gap-2 text-left">
+                               <MessageSquareText size={15} className="shrink-0 mt-0.5 text-amber-600" />
+                               <div>
+                                   <span className="font-bold mr-1">Committee Note:</span>
+                                   <span className="whitespace-pre-wrap">{resultInfo.note}</span>
+                               </div>
+                           </div>
+                       )}
+                   </div>
+               )}
                
                <div className="max-w-xs mx-auto mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-100 shadow-inner">
                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block mb-2">Man of the Match</label>
@@ -584,7 +657,12 @@ export const AdminMatchControl: React.FC<Props> = ({ match, teamA, teamB, onUpda
                    </select>
                </div>
 
-               <button onClick={() => onUpdate({...match, status: MatchStatus.LIVE, winnerId: undefined})} className="text-sm underline text-slate-400">Re-open Match</button>
+               <div className="flex items-center justify-center gap-4 flex-wrap">
+                   <button onClick={openResultModal} className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1.5">
+                       <Gavel size={14} /> Edit Result / Note
+                   </button>
+                   <button onClick={() => onUpdate({...match, status: MatchStatus.LIVE, winnerId: undefined, isManualResult: false, resultNote: undefined})} className="text-sm underline text-slate-400">Re-open Match</button>
+               </div>
            </div>
       ) : (
         <>
@@ -745,6 +823,103 @@ export const AdminMatchControl: React.FC<Props> = ({ match, teamA, teamB, onUpda
                 </div>
             )}
         </>
+      )}
+
+      {/* Manual Result / Committee Decision Modal */}
+      {showResultModal && (
+        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 animate-fade-in-up">
+            <div className="px-6 py-4 bg-slate-900 text-white flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <Gavel size={18} className="text-yellow-400" />
+                <h3 className="font-black text-base uppercase tracking-tight">Set Match Result</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowResultModal(false)}
+                className="p-1.5 rounded-full hover:bg-white/10 text-slate-300"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveManualResult} className="p-6 space-y-5">
+              <div>
+                <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-2">
+                  Select Result / Winner *
+                </label>
+                <div className="space-y-2">
+                  {[
+                    { id: teamA.id, label: `${teamA.name} Won`, badge: 'Winner' },
+                    { id: teamB.id, label: `${teamB.name} Won`, badge: 'Winner' },
+                    { id: 'TIED', label: 'Match Tied', badge: 'Tie' },
+                  ].map(opt => {
+                    const selected = manualOutcome === opt.id;
+                    const isTieOpt = opt.id === 'TIED';
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setManualOutcome(opt.id)}
+                        className={`w-full px-4 py-3 rounded-xl border-2 flex items-center justify-between text-left transition-all ${
+                          selected
+                            ? isTieOpt
+                              ? 'border-blue-500 bg-blue-50 text-blue-800'
+                              : 'border-emerald-500 bg-emerald-50 text-emerald-800'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="font-bold text-sm truncate pr-2">{opt.label}</span>
+                        <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${
+                          selected
+                            ? isTieOpt
+                              ? 'bg-blue-200 text-blue-900'
+                              : 'bg-emerald-200 text-emerald-900'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}>
+                          {opt.badge}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1.5">
+                  Committee Note / Reason
+                </label>
+                <textarea
+                  rows={3}
+                  value={manualNote}
+                  onChange={e => setManualNote(e.target.value)}
+                  placeholder="যেমন: বৃষ্টির কারণে/DLS, ওয়াকওভার, সুপার ওভারে জয়ী, নিয়ম ভঙ্গ ইত্যাদি..."
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  এই নোটটি ম্যাচ কার্ড ও বিস্তারিত স্কোরকার্ডে সবার জন্য দেখা যাবে।
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowResultModal(false)}
+                  className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdating || !manualOutcome}
+                  className="px-6 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md disabled:opacity-50"
+                >
+                  {isUpdating ? 'Saving...' : 'Save Result'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
